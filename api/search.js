@@ -81,7 +81,7 @@ export default async function handler(req, res) {
  // definicion de facets para la interfaz
   const facetDefinition = {
     categoryFacet: { type: 'string', path: 'category' },
-    priceFacet: { type: 'number', path: 'price'},
+    priceFacet: { type: 'number', path: 'price', boundaries: [0, 5000, 10000, 15000, 20000]},
     entityLabelFacet: { type: 'string', path: 'entities.label' },
     dateFacet: { type: 'string', path: 'meta.createdAt' }
   };
