@@ -1,0 +1,10 @@
+{
+  "name": "api",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "mongodb": "^6.3.0",
+    "firebase-admin": "^11.11.1",
+    "cors": "^2.8.5"
+  }
+}
