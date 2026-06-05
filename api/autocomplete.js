@@ -7,6 +7,7 @@ const corsHandler = cors({ origin: '*' });
 export default async function handler(req, res) {
   await new Promise((resolve) => corsHandler(req, res, resolve));
   
+  // valida que el usuario tenga un token valido
   try {
     await verifyToken(req);
   } catch (e) {

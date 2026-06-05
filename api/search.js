@@ -7,6 +7,7 @@ const corsHandler = cors({ origin: '*' });
 export default async function handler(req, res) {
   await new Promise((resolve) => corsHandler(req, res, resolve));
 
+  // valida que el usuario tenga un token valido
   try {
     await verifyToken(req);
   } catch (e) {
@@ -35,21 +36,22 @@ export default async function handler(req, res) {
   const db = await getDb();
   const collection = db.collection('documents');
 
-  // Construir cláusulas (búsqueda + filtros)
+  // busqueda + filtros
   const clauses = [];
 
-  // Búsqueda principal: texto o wildcard (si no hay término)
+  // busqueda textual
   if (q && q.trim()) {
     clauses.push({
       text: { query: q.trim(), path: ['title', 'description'] }
     });
   } else {
+    // devuelve todos los documentos cuando no hay busqueda
     clauses.push({
       wildcard: { query: '*', path: 'title', allowAnalyzedField: true }
     });
   }
 
-  // Filtros por facets
+  // filtros por facets
     if (category) {
     clauses.push({ equals: { path: 'category', value: category } });
     }
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
     clauses.push({ equals: { path: 'entities.label', value: entityLabel } });
     }
 
-  // Rango de precio
+  // rango de precio
   if (minPrice || maxPrice) {
     const range = {};
     if (minPrice) range.gte = Number(minPrice);
@@ -65,42 +67,27 @@ export default async function handler(req, res) {
     clauses.push({ range: { path: 'price', ...range } });
   }
 
-  // Rango de fecha (formato dd/mm/yyyy, comparación lexicográfica)
-  if (dateFrom || dateTo) {
-    const dateRange = {};
-    if (dateFrom) dateRange.gte = dateFrom;
-    if (dateTo) dateRange.lte = dateTo;
-    clauses.push({ range: { path: 'meta.createdAt', ...dateRange } });
-  }
-
-  // Construir el operador de búsqueda final
   const searchOperator = {
     index: 'default',
     highlight: { path: ['short_description', 'title'] }
   };
 
   if (clauses.length === 1) {
-    // Solo una cláusula → asignarla directamente (sin compound)
     Object.assign(searchOperator, clauses[0]);
   } else {
-    // Varias cláusulas → compound must
     searchOperator.compound = { must: clauses };
   }
 
-  // Definición de facetas (usa los mismos campos tokenizados)
+ // definicion de facets para la interfaz
   const facetDefinition = {
     categoryFacet: { type: 'string', path: 'category' },
-    priceFacet: {
-      type: 'number',
-      path: 'price',
-      boundaries: [0, 5000, 10000, 15000, 20000]
-    },
+    priceFacet: { type: 'number', path: 'price'},
     entityLabelFacet: { type: 'string', path: 'entities.label' },
     dateFacet: { type: 'string', path: 'meta.createdAt' }
   };
 
   try {
-    // 1. Resultados
+    // obtiene los resultados paginados
     const resultsPipeline = [
       { $search: searchOperator },
       { $skip: skip },
@@ -108,7 +95,7 @@ export default async function handler(req, res) {
     ];
     const results = await collection.aggregate(resultsPipeline).toArray();
 
-    // 2. Facetas y conteo
+    // obtiene las facetas y el numero de documentos encontrados
     const metaPipeline = [
       {
         $searchMeta: {

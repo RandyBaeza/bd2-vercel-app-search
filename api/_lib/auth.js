@@ -1,6 +1,6 @@
 import admin from 'firebase-admin';
 
-// Inicializar fuera de la función para reusar en caliente
+// inicia firebase admin 
 if (!admin.apps.length) {
   const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
   admin.initializeApp({
@@ -15,6 +15,7 @@ export async function verifyToken(req) {
   }
   const idToken = authHeader.split('Bearer ')[1];
   try {
+    // verifica el token usando firebase
     const decoded = await admin.auth().verifyIdToken(idToken);
     return decoded;
   } catch (error) {

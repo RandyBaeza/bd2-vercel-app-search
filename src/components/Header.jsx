@@ -8,7 +8,7 @@ export default function Header() {
     <header className="bg-slate-800/80 backdrop-blur-lg border-b border-slate-700 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500">
-          AtlasSearch
+          SearchProducts
         </h1>
         <div className="flex-1 max-w-xl">
           <SearchBar />
