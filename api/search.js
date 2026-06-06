@@ -36,7 +36,7 @@ export default async function handler(req, res) {
   const db = await getDb();
   const collection = db.collection('documents');
 
-  // busqueda + filtros
+  // clausulas de busquedas y filtros
   const clauses = [];
 
   // busqueda textual
@@ -52,12 +52,12 @@ export default async function handler(req, res) {
   }
 
   // filtros por facets
-    if (category) {
+  if (category) {
     clauses.push({ equals: { path: 'category', value: category } });
-    }
-    if (entityLabel) {
+  }
+  if (entityLabel) {
     clauses.push({ equals: { path: 'entities.label', value: entityLabel } });
-    }
+  }
 
   // rango de precio
   if (minPrice || maxPrice) {
@@ -68,9 +68,13 @@ export default async function handler(req, res) {
   }
 
   const searchOperator = {
-    index: 'default',
-    highlight: { path: ['short_description', 'title'] }
+    index: 'default'
   };
+
+  // solo activar highlighting si hay una busqueda
+  if (q && q.trim()) {
+    searchOperator.highlight = { path: ['short_description', 'title'] };
+  }
 
   if (clauses.length === 1) {
     Object.assign(searchOperator, clauses[0]);
@@ -78,22 +82,48 @@ export default async function handler(req, res) {
     searchOperator.compound = { must: clauses };
   }
 
- // definicion de facets para la interfaz
+  // definición de facets
   const facetDefinition = {
     categoryFacet: { type: 'string', path: 'category' },
-    priceFacet: { type: 'number', path: 'price', boundaries: [0, 5000, 10000, 15000, 20000]},
+    priceFacet: { type: 'number', path: 'price', boundaries: [0, 5000, 10000, 15000, 20000] },
     entityLabelFacet: { type: 'string', path: 'entities.label' },
     dateFacet: { type: 'string', path: 'meta.createdAt' }
   };
 
   try {
-    // obtiene los resultados paginados
+    // obtiene los resultados
     const resultsPipeline = [
       { $search: searchOperator },
       { $skip: skip },
-      { $limit: pageSize }
+      { $limit: pageSize },
+      {
+        $project: { // obtiene las partes resaltadas
+          doc: '$$ROOT',
+          searchHighlights: { $meta: 'searchHighlights' }
+        }
+      }
     ];
-    const results = await collection.aggregate(resultsPipeline).toArray();
+
+    const rawResults = await collection.aggregate(resultsPipeline).toArray();
+
+    const results = rawResults.map(item => {
+      const { _id, ...doc } = item.doc;
+      const highlightedTexts = {};
+
+      if (item.searchHighlights && Array.isArray(item.searchHighlights)) {
+        for (const hl of item.searchHighlights) {
+          const path = hl.path;
+          const combined = hl.texts
+            .map(t => (t.type === 'hit' ? `<mark>${t.value}</mark>` : t.value))
+            .join('');
+          if (combined) {
+            highlightedTexts[path] = [combined];
+          }
+        }
+      }
+
+      return { ...doc, highlight: highlightedTexts };
+    });
 
     // obtiene las facetas y el numero de documentos encontrados
     const metaPipeline = [
